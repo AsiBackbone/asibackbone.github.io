@@ -25,6 +25,57 @@ function Get-RequiredFile {
     return $path
 }
 
+# Landing-page standard 3.3.0 shared Content Security Policy (issue #57). The text must match the standard exactly;
+# a policy change starts in AsiBackbone/.github LANDING-PAGE-STANDARD.md, not here.
+$contentSecurityPolicyElement = '<meta http-equiv="Content-Security-Policy" content="default-src ''self''; script-src ''self'' ''sha256-EqCpmPzzL1OBCKRrI480jhMLWMTYbVQgeZZftbEm4yE=''; style-src ''self'' ''unsafe-inline''; img-src ''self'' data:; font-src ''self'' data:; connect-src ''self''; object-src ''none''; base-uri ''self''; form-action ''self''">'
+
+function Test-ContentSecurityPolicy {
+    param(
+        [string]$RelativePath,
+        [string]$Html
+    )
+
+    $policyMatches = [regex]::Matches($Html, '<meta\s+http-equiv\s*=\s*["'']?Content-Security-Policy', [Text.RegularExpressions.RegexOptions]::IgnoreCase)
+    if ($policyMatches.Count -ne 1) {
+        Add-Failure "$RelativePath must declare exactly one Content-Security-Policy meta element; found $($policyMatches.Count)."
+    }
+
+    $policyIndex = $Html.IndexOf($contentSecurityPolicyElement, [StringComparison]::Ordinal)
+    if ($policyIndex -lt 0) {
+        Add-Failure "$RelativePath is missing the exact landing-page standard Content Security Policy element."
+        return
+    }
+
+    if (-not [regex]::IsMatch($Html, '<meta charset="utf-8">\r?\n[ \t]*' + [regex]::Escape($contentSecurityPolicyElement))) {
+        Add-Failure "$RelativePath must place the Content Security Policy element immediately after <meta charset=`"utf-8`">."
+    }
+
+    $firstResource = [regex]::Match($Html, '<(?:script|style|link)\b', [Text.RegularExpressions.RegexOptions]::IgnoreCase)
+    if ($firstResource.Success -and $firstResource.Index -lt $policyIndex) {
+        Add-Failure "$RelativePath must place the Content Security Policy element before the first <script, <style or <link."
+    }
+}
+
+# Every published HTML page carries the policy, including pages added later.
+$trackedHtmlFiles = @(& git -C $RepositoryRoot ls-files -- '*.html' 2>$null)
+if ($LASTEXITCODE -ne 0) {
+    Add-Failure 'Unable to list tracked HTML files to check the Content Security Policy.'
+}
+else {
+    foreach ($requiredPage in @('index.html', 'search/index.html')) {
+        if ($trackedHtmlFiles -cnotcontains $requiredPage) {
+            Add-Failure "$requiredPage is not tracked, so its Content Security Policy cannot be checked."
+        }
+    }
+
+    foreach ($htmlFile in $trackedHtmlFiles) {
+        $htmlFilePath = Join-Path $RepositoryRoot $htmlFile
+        if (Test-Path -LiteralPath $htmlFilePath -PathType Leaf) {
+            Test-ContentSecurityPolicy -RelativePath $htmlFile -Html (Get-Content -LiteralPath $htmlFilePath -Raw)
+        }
+    }
+}
+
 $indexPath = Get-RequiredFile 'index.html'
 $searchPath = Get-RequiredFile 'search/index.html'
 $searchScriptPath = Get-RequiredFile 'search/search.js'

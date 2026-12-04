@@ -1,27 +1,42 @@
 # Publication integrity and Sigstore applicability
 
-Last reviewed: 2026-11-12 (issue #35)
+Last reviewed: 2026-12-04 (issue #59). Previous review: 2026-11-12 (issue #35), which recorded the decision as
+Deferred.
 
-**Decision:** Deferred
+**Decision:** Not Applicable — Current Distribution Model
 
 This repository publishes the static organization landing page, the cross-project search page, the crawler files, and
-their images through GitHub Pages. It distributes no versioned downloadable artifact, so Sigstore keyless signing is
-**not implemented**. Branch, deployment, and validation controls remain the publication-integrity boundary. Signing
-ordinary web pages would add a pipeline whose signatures no browser or reader checks, and it would not protect what a
-visitor actually receives.
+their images through GitHub Pages. It distributes no versioned downloadable artifact, so general website signing is
+**not applicable** under the current distribution model, and Sigstore keyless signing is **not implemented**. Branch,
+deployment, and validation controls remain the publication-integrity boundary. Signing ordinary web pages would add a
+pipeline whose signatures no browser or reader checks, and it would not protect what a visitor actually receives.
+
+The classification applies only while the distribution model stays as recorded in the [inventory](#inventory). It is
+not a permanent exemption: the [fail-closed guard](#fail-closed-guard) blocks downloadable artifacts, and any
+[revisit trigger](#revisit-triggers) reopens the decision.
 
 GitHub Pages does **not** sign the files it serves, and GitHub build-provenance attestations do not cover a Pages
 branch build. Nothing on this site should be described as signed or attested.
 
-Organization-wide signing policy, the trust claims shared by every repository, and the status of each product's signing
-work are owned by the
-[Sigstore release-signing trust and verification policy](https://github.com/AsiBackbone/.github/blob/main/assurance/SIGSTORE.md)
-in `AsiBackbone/.github`. This document covers only this repository's publication; it does not own or describe the
-release signatures of the four project repositories.
+Organization-wide signing policy, the trust claims shared by every repository, the organization's accepted decision on
+native NuGet author signing, and the status of each product's signing work are owned by the
+[release artifact signing and supply-chain trust policy](https://github.com/AsiBackbone/.github/blob/main/assurance/SIGSTORE.md)
+in `AsiBackbone/.github` ([AsiBackbone/.github#83](https://github.com/AsiBackbone/.github/issues/83)). That decision
+changes nothing for this repository, which publishes no NuGet package. This document covers only this repository's
+publication; it does not own or describe the release signatures of the four project repositories, and the landing page
+links that policy rather than restating any signer identity or verification command.
 
 ## Inventory
 
 Checked against the repository, the GitHub API, and the live site on 2026-11-12.
+
+**Recheck on 2026-12-04 (issue #59):** the repository still has no GitHub Releases or tags, and no tracked file
+matches a downloadable artifact type. Its workflows still hold only `contents: read`, `actions: read`,
+`security-events: write`, and the Scorecard job's `id-token: write`; none can write contents or deploy Pages. The only
+publication path is GitHub's own `pages build and deployment`, which last built the current `main` commit (`dc02a87`)
+on 2026-11-29. The `Published site verification` workflow's scheduled run on 2026-11-30 passed live parity for that
+commit. The Pages build type, deployment-environment policy, and live ruleset were not re-queried in this recheck; their
+rows below remain the 2026-11-12 record. The table below is otherwise current.
 
 | Item | Current state |
 | --- | --- |
@@ -71,10 +86,11 @@ or deploy the site.
 
 `scripts/Test-LandingSite.ps1` fails if:
 
-- this document no longer records a `**Decision:**` of `Deferred`; or
+- this document no longer records a `**Decision:**` of `Not Applicable — Current Distribution Model`; or
 - the repository contains a downloadable artifact type (archive, package, binary, installer, disk image, or PDF).
 
-Publishing such a file therefore requires revisiting this decision first.
+Publishing such a file therefore requires revisiting this decision first. The guard is unchanged in substance from the
+2026-11-12 deferral; only the decision label it expects changed.
 
 ## Revisit triggers
 

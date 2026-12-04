@@ -21,7 +21,7 @@ Anyone may submit a proposal through [AsiBackbone Organization Discussions](http
 | `.nojekyll` | Serves the files as-is, without a Jekyll build |
 | `OUTREACH-PLAN.md` | Maintainer-owned audience, publication, community-participation, and measurement plan |
 | `REPOSITORY-METADATA-BASELINE.md` | Organization-wide repository metadata expectations and review procedure |
-| `PUBLICATION-INTEGRITY.md` | GitHub Pages publication-integrity assessment and the deferred Sigstore signing decision |
+| `PUBLICATION-INTEGRITY.md` | GitHub Pages publication-integrity assessment and the website signing applicability decision |
 | `DOCUMENTATION-CURRENCY-REVIEW.md` | Dated inventory of this repository's documentation, its version references, and the findings of the most recent currency review |
 | `scripts/` | Validation scripts run by the workflows; each script's header describes its contract |
 
@@ -66,7 +66,9 @@ A current release is not a statement that it was reviewed with the other project
 
 GitHub Pages deploys the `main` branch root. Changes are live a minute or two after they reach `main`.
 
-The site is not signed. This repository distributes no downloadable artifact, so Sigstore signing is deferred. [PUBLICATION-INTEGRITY.md](PUBLICATION-INTEGRITY.md) records the publication controls, the threat model, the revisit triggers, and `scripts/Test-PublishedSiteParity.ps1`, which checks that the live site serves the committed bytes.
+The site is not signed or attested. This repository distributes no downloadable artifact, so general website signing is classified **Not Applicable — Current Distribution Model**. [PUBLICATION-INTEGRITY.md](PUBLICATION-INTEGRITY.md) records the publication controls, the threat model, the revisit triggers, and `scripts/Test-PublishedSiteParity.ps1`, which checks that the live site serves the committed bytes.
+
+The landing page's Current releases section links the organization [release artifact signing and supply-chain trust policy](https://github.com/AsiBackbone/.github/blob/main/assurance/SIGSTORE.md). It does not copy signer identities or verification commands; each project's release documentation owns those.
 
 ## Licensing
 

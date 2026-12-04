@@ -447,21 +447,25 @@ if ($securityBaselinePath) {
     }
 }
 
-# Sigstore signing is deferred because this repository distributes no downloadable artifact (issue #35). Publishing
-# one requires revisiting that decision first, so its file types fail validation while the deferral stands.
+# General website signing is classified Not Applicable under the current distribution model because this repository
+# distributes no downloadable artifact (issues #35 and #59). Publishing one requires revisiting that decision first, so
+# its file types fail validation while the classification stands. The em dash is built from its code point so the
+# comparison does not depend on how the script file's encoding is read.
 if ($publicationIntegrityPath) {
-    $publicationIntegrity = Get-Content -LiteralPath $publicationIntegrityPath -Raw
-    $decision = [regex]::Match($publicationIntegrity, '(?m)^\*\*Decision:\*\*\s*(?<decision>[A-Za-z]+)\s*$')
+    $publicationIntegrity = Get-Content -LiteralPath $publicationIntegrityPath -Raw -Encoding utf8
+    $expectedDecision = "Not Applicable $([char]0x2014) Current Distribution Model"
+    $decision = [regex]::Match($publicationIntegrity, '(?m)^\*\*Decision:\*\*[ \t]*(?<decision>[^\r\n]*?)[ \t]*\r?$')
     if (-not $decision.Success) {
         Add-Failure "PUBLICATION-INTEGRITY.md must record a '**Decision:**' line."
     }
-    elseif ($decision.Groups['decision'].Value -ne 'Deferred') {
-        Add-Failure "PUBLICATION-INTEGRITY.md records decision '$($decision.Groups['decision'].Value)', but this validation only supports 'Deferred'. Add signed-artifact verification before changing the decision."
+    elseif ($decision.Groups['decision'].Value -cne $expectedDecision) {
+        Add-Failure "PUBLICATION-INTEGRITY.md records decision '$($decision.Groups['decision'].Value)', but this validation only supports '$expectedDecision'. Add signed-artifact verification before changing the decision."
     }
     else {
         foreach ($requiredText in @(
             'https://github.com/AsiBackbone/.github/blob/main/assurance/SIGSTORE.md'
             'GitHub Pages does **not** sign the files it serves'
+            'Nothing on this site should be described as signed or attested.'
             '## Revisit triggers'
         )) {
             if (-not $publicationIntegrity.Contains($requiredText, [StringComparison]::Ordinal)) {
@@ -477,7 +481,7 @@ if ($publicationIntegrityPath) {
             $artifactPattern = '\.(zip|tar|tgz|gz|bz2|xz|7z|rar|nupkg|snupkg|jar|whl|exe|msi|msix|dll|so|dylib|deb|rpm|dmg|pkg|appimage|iso|pdf)$'
             foreach ($trackedFile in $trackedFiles) {
                 if ($trackedFile -match $artifactPattern) {
-                    Add-Failure "Downloadable artifact '$trackedFile' is tracked, but PUBLICATION-INTEGRITY.md defers Sigstore signing because none are published. Revisit that decision before publishing artifacts."
+                    Add-Failure "Downloadable artifact '$trackedFile' is tracked, but PUBLICATION-INTEGRITY.md classifies website signing as not applicable because none are published. Revisit that decision before publishing artifacts."
                 }
             }
         }

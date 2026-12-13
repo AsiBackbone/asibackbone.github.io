@@ -145,6 +145,17 @@ if ($indexPath) {
     }
 
     foreach ($requiredText in @(
+        '<a href="https://asibackbone.github.io/Learning/security/interpreting-passing-zap-gates-with-reviewed-suppressions.html">How to read ZAP findings and suppressions</a>'
+        'a passing gate can include reviewed suppressions and lower-risk findings'
+        '<a href="https://github.com/AsiBackbone/NetCoreApplicationTemplate/actions/runs/49010928848">workflow summary</a>'
+        'check the threshold, remaining findings, and rationale'
+    )) {
+        if (-not $html.Contains($requiredText, [StringComparison]::Ordinal)) {
+            Add-Failure "index.html is missing required ZAP interpretation guidance: $requiredText"
+        }
+    }
+
+    foreach ($requiredText in @(
         'Proposal is open. Authority is bounded.'
         'href="https://github.com/AsiBackbone/.github/blob/main/CONTRIBUTING.md#public-proposal-intake"'
         'Use organization Q&amp;A for project-specific and cross-project questions, and name the affected repository and version.'

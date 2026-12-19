@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$RepositoryRoot = (Split-Path -Parent $PSScriptRoot),
+    [string]$RepositoryRoot,
 
     # Reads the compatibility manifest from a local file, for example a clone of AsiBackbone/.github, instead of
     # downloading it from ManifestUri.
@@ -30,6 +30,10 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+if (-not $RepositoryRoot) {
+    $RepositoryRoot = Split-Path -Parent $PSScriptRoot
+}
 
 $matrixUrl = 'https://github.com/AsiBackbone/.github/blob/main/compatibility/README.md'
 $beginMarker = '<!-- BEGIN release-summary:'
@@ -78,6 +82,41 @@ function Get-List($Value) {
     foreach ($item in $Value) {
         $item
     }
+}
+
+# Windows PowerShell 5.1 does not provide ConvertFrom-Json -AsHashtable. Normalize
+# its PSCustomObject output to the same dictionary/array shape used by PowerShell 7.
+function ConvertTo-ReleaseSummaryData($Value) {
+    if ($null -eq $Value) {
+        return $null
+    }
+
+    if ($Value -is [pscustomobject]) {
+        $result = [ordered]@{}
+        foreach ($property in $Value.PSObject.Properties) {
+            $result[$property.Name] = ConvertTo-ReleaseSummaryData $property.Value
+        }
+        return $result
+    }
+
+    if ($Value -is [System.Collections.IList]) {
+        $items = [System.Collections.Generic.List[object]]::new()
+        foreach ($item in $Value) {
+            $items.Add((ConvertTo-ReleaseSummaryData $item))
+        }
+        return , $items.ToArray()
+    }
+
+    return $Value
+}
+
+function ConvertFrom-ReleaseSummaryJson([string]$Json) {
+    $convertFromJson = Get-Command ConvertFrom-Json
+    if ($convertFromJson.Parameters.ContainsKey('AsHashtable')) {
+        return $Json | ConvertFrom-Json -AsHashtable -Depth 20
+    }
+
+    return ConvertTo-ReleaseSummaryData ($Json | ConvertFrom-Json)
 }
 
 # Returns the values the summary needs, or throws with every manifest problem found.
@@ -269,16 +308,16 @@ function Test-BlockMatches([string]$Html, [string]$Expected, [string]$Source) {
 
 function Read-Manifest {
     if ($ManifestPath) {
-        $json = Get-Content -LiteralPath $ManifestPath -Raw
+        $json = [System.IO.File]::ReadAllText($ManifestPath, [System.Text.Encoding]::UTF8)
         $source = $ManifestPath
     }
     else {
-        $json = (Invoke-WebRequest -Uri $ManifestUri -TimeoutSec 30 -Headers @{ 'Cache-Control' = 'no-cache' }).Content
+        $json = (Invoke-WebRequest -Uri $ManifestUri -TimeoutSec 30 -Headers @{ 'Cache-Control' = 'no-cache' } -UseBasicParsing).Content
         $source = $ManifestUri
     }
 
     Write-Host "Compatibility manifest: $source"
-    return $json | ConvertFrom-Json -AsHashtable -Depth 20
+    return ConvertFrom-ReleaseSummaryJson $json
 }
 
 if ($SelfTest) {
@@ -303,7 +342,7 @@ if ($SelfTest) {
 }
 '@
     $failures = [System.Collections.Generic.List[string]]::new()
-    function New-Fixture { return $fixture | ConvertFrom-Json -AsHashtable }
+    function New-Fixture { return ConvertFrom-ReleaseSummaryJson $fixture }
     function Set-Current($Manifest, [string]$Product, [string]$Version) {
         foreach ($line in $Manifest['supportLines']) {
             if ($line['product'] -ceq $Product) {
@@ -325,11 +364,11 @@ if ($SelfTest) {
             'not automatically reviewed with the others'
             'not a recommendation to install older releases'
         )) {
-        if (-not $block.Contains($expected, [StringComparison]::Ordinal)) {
+        if ($block.IndexOf($expected, [StringComparison]::Ordinal) -lt 0) {
             $failures.Add("Rendered summary is missing: $expected")
         }
     }
-    if ($block.Contains('7.5.3', [StringComparison]::Ordinal)) {
+    if ($block.IndexOf('7.5.3', [StringComparison]::Ordinal) -ge 0) {
         $failures.Add('Rendered summary must not include historical combinations.')
     }
 
@@ -337,8 +376,8 @@ if ($SelfTest) {
     $ahead = New-Fixture
     Set-Current $ahead 'asiBackbone' '7.6.0'
     $aheadBlock = Get-ReleaseSummaryBlock $ahead
-    if (-not $aheadBlock.Contains('>AsiBackbone 7.6.0</a></td>', [StringComparison]::Ordinal) -or
-        -not $aheadBlock.Contains('with <a href="https://github.com/AsiBackbone/AsiBackbone/releases/tag/v7.5.4">AsiBackbone 7.5.4</a> on', [StringComparison]::Ordinal)) {
+    if ($aheadBlock.IndexOf('>AsiBackbone 7.6.0</a></td>', [StringComparison]::Ordinal) -lt 0 -or
+        $aheadBlock.IndexOf('with <a href="https://github.com/AsiBackbone/AsiBackbone/releases/tag/v7.5.4">AsiBackbone 7.5.4</a> on', [StringComparison]::Ordinal) -lt 0) {
         $failures.Add('A current release ahead of the reviewed integration must be listed as current while the reviewed combination keeps its own versions.')
     }
 
@@ -390,7 +429,7 @@ if ($SelfTest) {
 }
 
 $indexPath = Join-Path $RepositoryRoot 'index.html'
-$html = Get-Content -LiteralPath $indexPath -Raw
+$html = [System.IO.File]::ReadAllText($indexPath, [System.Text.Encoding]::UTF8)
 $expected = Get-ReleaseSummaryBlock (Read-Manifest)
 
 if ($Update) {
@@ -419,7 +458,7 @@ if ($SiteUrl) {
         try {
             $separator = if ($SiteUrl.Contains('?')) { '&' } else { '?' }
             $uri = "$SiteUrl${separator}release-summary=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
-            $live = (Invoke-WebRequest -Uri $uri -TimeoutSec 30 -Headers @{ 'Cache-Control' = 'no-cache' }).Content
+            $live = (Invoke-WebRequest -Uri $uri -TimeoutSec 30 -Headers @{ 'Cache-Control' = 'no-cache' } -UseBasicParsing).Content
             $liveBlock = (Get-GeneratedBlock $live $SiteUrl).Value.Replace("`r`n", "`n")
 
             if ($liveBlock -ceq $committed) {
